@@ -178,13 +178,14 @@ class TidalConfig(Config):
             self.hires_mask = '{label} (HiRes)'
 
         # Extended Options
-        self.dash_aac_mode = [Const.is_hls, Const.is_adaptive, Const.is_ffmpegdirect][min(2,int('0%s' % self.getSetting('dash_aac_mode')))]
-        self.dash_flac_mode = [Const.is_hls, Const.is_ffmpegdirect][min(1,int('0%s' % self.getSetting('dash_flac_mode')))]
+        self.dash_aac_mode = [Const.is_hls, Const.is_adaptive, Const.is_ffmpegdirect, Const.is_mpd2m4a][min(3,int('0%s' % self.getSetting('dash_aac_mode')))]
+        self.dash_flac_mode = [Const.is_hls, Const.is_ffmpegdirect, Const.is_mpd2m4a][min(2,int('0%s' % self.getSetting('dash_flac_mode')))]
         self.ffmpegdirect_has_mpd = True if self.getSetting('ffmpegdirect_has_mpd') == 'true' else False
         self.ffmpegdirect_is_default_player = True if self.getSetting('ffmpegdirect_is_default') == 'true' else False
         self.fanart_server_enabled = True
         self.fanart_server_port = int('0%s' % self.getSetting('fanart_server_port'))
-        self.mpd_cache_size = max(0, min(999, int('0%s' % self.getSetting('mpd_cache_size'))))
+        self.http_server_logging = True if self.getSetting('http_server_logging') == 'true' else False
+        self.mpd_cache_size = max(2, min(999, int('0%s' % self.getSetting('mpd_cache_size'))))
 
     def isFreeSubscription(self):
         return True if self.subscription_type in SubscriptionType.FreeSubscriptions else False

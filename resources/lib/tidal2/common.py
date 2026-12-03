@@ -99,6 +99,7 @@ class Const(object):
     is_hls = 'hls'
     is_adaptive = 'inputstream.adaptive'
     is_ffmpegdirect = 'inputstream.ffmpegdirect'
+    is_mpd2m4a = 'mpd2m4a'
 
 class KodiPlugin(Plugin):
 

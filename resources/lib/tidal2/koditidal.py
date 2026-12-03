@@ -20,6 +20,7 @@ from __future__ import absolute_import, division, print_function, unicode_litera
 import sys
 import traceback
 import datetime
+from threading import Timer
 
 from kodi_six import xbmc, xbmcvfs, xbmcgui, xbmcplugin
 from requests import HTTPError
@@ -32,6 +33,34 @@ from .tidalapi import Session, PKCE_Authenticator, AuthenticationError, User, Fa
 from .items import AlbumItem, ArtistItem, PlaylistItem, TrackItem, VideoItem, MixItem, \
                    FolderItem, CategoryItem, PromotionItem, DirectoryItem, TrackUrlItem, VideoUrlItem, \
                    UserProfileItem, UserPromptItem, BroadcastItem, BroadcastUrlItem
+
+def setViewMode(content):
+    try:
+        skinTheme = xbmc.getSkinDir().lower()
+        current_view = xbmc.getInfoLabel("Container.ViewMode")
+        # log.info('Current View Mode is %s for %s' % (current_view, content))
+        if 'confluence' in skinTheme:
+            if KODI_VERSION < (17, 0):
+                xbmc.executebuiltin('Container.SetViewMode(506)')
+            elif content == 'musicvideos':
+                if not 'info' in current_view:
+                    log.info('Set View Mode 511 for musicvideos')
+                    xbmc.executebuiltin('Container.SetViewMode(511)')
+            elif content == 'artists':
+                if not 'info' in current_view:
+                    log.info('Set View Mode 512 for artists')
+                    xbmc.executebuiltin('Container.SetViewMode(512)')
+            elif content:
+                if not 'info' in current_view:
+                    log.info('Set View Mode 506 (default)')
+                    xbmc.executebuiltin('Container.SetViewMode(506)')
+        elif 'estuary' in skinTheme:
+            log.info('Set View Mode 55 for Estuary')
+            xbmc.executebuiltin('Container.SetViewMode(55)')
+        else:
+            log.info('Unknown View Mode')
+    except:
+        pass
 
 
 class TidalSession(Session):
@@ -516,21 +545,7 @@ class TidalSession(Session):
             xbmcplugin.addDirectoryItems(plugin.handle, list_items)
         if end:
             xbmcplugin.endOfDirectory(plugin.handle)
-            try:
-                skinTheme = xbmc.getSkinDir().lower()
-                if 'onfluence' in skinTheme:
-                    if KODI_VERSION < (17, 0):
-                        xbmc.executebuiltin('Container.SetViewMode(506)')
-                    elif content == 'musicvideos':
-                        xbmc.executebuiltin('Container.SetViewMode(511)')
-                    elif content == 'artists':
-                        xbmc.executebuiltin('Container.SetViewMode(512)')
-                    else:
-                        xbmc.executebuiltin('Container.SetViewMode(506)')
-                elif 'estuary' in skinTheme:
-                    xbmc.executebuiltin('Container.SetViewMode(55)')
-            except:
-                pass
+            Timer(1, setViewMode, args=[content]).start()
 
     def add_directory_item(self, title, endpoint, thumb=None, fanart=None, end=False, isFolder=True, label=None):
         if callable(endpoint):

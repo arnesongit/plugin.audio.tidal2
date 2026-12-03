@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.audio.tidal2" name="TIDAL2" version="2.1.6" provider-name="arneson">
+<addon id="plugin.audio.tidal2" name="TIDAL2" version="2.1.7" provider-name="arneson">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
     <import addon="script.module.requests"/>
@@ -31,10 +31,14 @@ Es wird ein Abbonement benötigt. Siehe tidal.com für Details.</description>
     <license>GNU GENERAL PUBLIC LICENSE. Version 3, 29 June 2007</license>
     <forum>http://forum.xbmc.org/showthread.php?tid=200555</forum>
     <source>https://github.com/arnesongit/plugin.audio.tidal2</source>
-    <news>v2.1.6 (2025-09-23)
-- Support for new homepage elements
-- Updates for polish translations (thanks forgottennick)
-- Fixed double context menue items in Kodi >= 21
+    <news>v2.1.7 (2026-12-02)
+- New: Internal MPD proxy to emulate a seekable mp4 audio stream
+  - No Inputstream addon needed for playback
+  - Makes gapless playback possible
+  - Unfortunately does not work with Kodi Leia
+- Fixed release date for track items (use album release date)
+- Logging for internal HTTP server can be enabled separately
+- No further development for Kodi 18 Leia (Python 2.x)
     </news>
     <assets>
       <icon>resources/icon.png</icon>

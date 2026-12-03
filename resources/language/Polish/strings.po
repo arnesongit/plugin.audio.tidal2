@@ -896,6 +896,14 @@ msgctxt "#30528"
 msgid "HiRes"
 msgstr "HiRes"
 
+msgctxt "#30529"
+msgid "Enable HTTP server log"
+msgstr "Włącz dziennik serwera HTTP"
+
+msgctxt "#30530"
+msgid "Use internal MPD proxy"
+msgstr "Wewnętrzny pośrednik MPD"
+
 msgctxt "#30900"
 msgid "Without color"
 msgstr "bezbarwny"

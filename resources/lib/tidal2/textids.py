@@ -252,6 +252,9 @@ class Msg(object):
     i30525 = 30525 # Sony Real Audio 360
     i30526 = 30526 # Follower Profiles
     i30527 = 30527 # MPD Cache size
+    i30528 = 30528 # HiRes
+    i30529 = 30529 # Enable HTTP server log
+    i30530 = 30530 # Use internal MPD proxy
 
 
 def _T(txtid):

@@ -718,9 +718,9 @@ class TrackItem(tidal.Track, HasListItem):
             if lyrics:
                 tag.setLyrics(lyrics.subtitles)
                 li.setProperty('culrc.source', Const.addon_id)
-            if isinstance(self.streamStartDate, datetime.datetime):
-                tag.setReleaseDate(self.streamStartDate.date().strftime('%Y-%m-%d'))
-                li.setDateTime(self.streamStartDate.date().strftime('%Y-%m-%dT00:00:00'))
+            if isinstance(self.releaseDate, datetime.datetime):
+                tag.setReleaseDate(self.releaseDate.date().strftime('%Y-%m-%d'))
+                li.setDateTime(self.releaseDate.date().strftime('%Y-%m-%dT00:00:00'))
             elif self.year:
                 tag.setYear(self.year),
         else:
@@ -739,9 +739,7 @@ class TrackItem(tidal.Track, HasListItem):
                 infoLabel.update({'lyrics': lyrics.subtitles})
                 li.setProperty('culrc.source', Const.addon_id)
             try:
-                if self.streamStartDate:
-                    infoLabel.update({'date': self.streamStartDate.date().strftime('%d.%m.%Y')})
-                elif self.releaseDate:
+                if isinstance(self.releaseDate, datetime.datetime):
                     infoLabel.update({'date': self.releaseDate.date().strftime('%d.%m.%Y')})
             except:
                 pass
@@ -780,6 +778,16 @@ class TrackItem(tidal.Track, HasListItem):
         cm.append((_T(Msg.i30222), 'Container.Update(%s)' % plugin.url_for_path('/track_radio/%s' % self.id)))
         cm.append((_T(Msg.i30223), 'Container.Update(%s)' % plugin.url_for_path('/recommended/tracks/%s' % self.id)))
         return cm
+
+    @property
+    def releaseDate(self):
+        try:
+            if isinstance(self.album.releaseDate, datetime.datetime):
+                return self.album.releaseDate
+        except:
+            pass
+        return self.streamStartDate
+
 
     @property
     def fanart(self):
@@ -1417,6 +1425,13 @@ class TrackUrlItem(tidal.TrackUrl, HasListItem):
             if (tidal.MimeType.isFLAC(self.get_mimeType()) and settings.dash_flac_mode == Const.is_ffmpegdirect) or \
                (not tidal.MimeType.isFLAC(self.get_mimeType()) and settings.dash_aac_mode == Const.is_ffmpegdirect):
                 self.use_ffmpegdirect(li, use_hls=False if settings.ffmpegdirect_has_mpd else True)
+            elif (tidal.MimeType.isFLAC(self.get_mimeType()) and settings.dash_flac_mode == Const.is_mpd2m4a) or \
+                 (not tidal.MimeType.isFLAC(self.get_mimeType()) and settings.dash_aac_mode == Const.is_mpd2m4a):
+                log.info("Using M4A converter for Dash playback")
+                self.url = 'http://localhost:%s/playdash?track_id=%s&quality=%s' % (settings.fanart_server_port, self.trackId, self._requested_quality)
+                li.setMimeType(self.get_mimeType())
+                li.setContentLookup(False)
+                xbmcgui.Window(10000).setProperty('tidal2.%s' % self.trackId, quote_plus(self.manifest))
             elif not tidal.MimeType.isFLAC(self.get_mimeType()) and settings.dash_aac_mode == Const.is_adaptive:
                 self.use_adaptive(li, use_hls=False)
             else:

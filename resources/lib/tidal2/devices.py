@@ -37,7 +37,7 @@ class ClientDevice(object):
         if '_' in name:
             self.name = name.replace('_', ' ').title()
         else:
-            self.name = ' '.join(re.findall('^[a-z]+|[A-Z][^A-Z]*', name)).title()
+            self.name = ' '.join(re.findall(r'^[a-z]+|[A-Z][^A-Z]*', name)).title()
         if self.name != 'Default':
             self.name = self.name.replace('Default', '').strip()
         self.id = client_id

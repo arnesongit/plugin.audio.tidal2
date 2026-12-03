@@ -363,7 +363,7 @@ class Session(object):
         return self._map_request('playlists/%s' % playlist_id, ret='playlist')
 
     def get_playlist_tracks(self, playlist_id, offset=0, limit=9999):
-        # keeping 1st parameter as playlist_id for backward compatibility 
+        # keeping 1st parameter as playlist_id for backward compatibility
         if isinstance(playlist_id, Playlist):
             playlist_id = playlist_id.id
         items = self._map_request('playlists/%s/tracks' % playlist_id, params={'offset': offset, 'limit': limit}, ret='tracks')
@@ -458,7 +458,7 @@ class Session(object):
         return self._map_request('artists/%s/videos' % artist_id, params={'offset': offset, 'limit': limit}, ret='videos')
 
     def _cleanup_text(self, text):
-        clean_text = re.sub("\[.*?\]", '', text)            # Remove Tags: [wimpLink ...] [/wimpLink]
+        clean_text = re.sub(r"\[.*?\]", '', text)           # Remove Tags: [wimpLink ...] [/wimpLink]
         clean_text = re.sub(r"<br.>", '\n\n', clean_text)   # Replace Tags: <br/> with NewLine
         return clean_text
 
@@ -531,7 +531,10 @@ class Session(object):
         return shows
 
     def get_track_radio(self, track_id, offset=0, limit=999):
-        return self._map_request('tracks/%s/radio' % track_id, params={'offset': offset, 'limit': limit}, ret='tracks')
+        try:
+            return self._map_request('tracks/%s/radio' % track_id, params={'offset': offset, 'limit': limit}, ret='tracks')
+        except:
+            return []
 
     def get_track(self, track_id, withAlbum=False):
         item = self._map_request('tracks/%s' % track_id, ret='track')
@@ -676,7 +679,7 @@ class Session(object):
                 result._requested_quality = params.get('audioquality', Quality.hi_res)
             if isinstance(result, Playlist) and result.isUserPlaylist:
                 # Get ETag of Playlist which must be used to add/remove entries of playlists
-                try: 
+                try:
                     result._etag = r.headers._store['etag'][1]
                 except:
                     result._etag = None
@@ -830,7 +833,10 @@ class Session(object):
         return Subscription(**json_obj)
 
     def _parse_artist(self, json_obj):
-        artist = Artist(**json_obj)
+        try:
+            artist = Artist(**json_obj)
+        except:
+            artist = Artist(id=1, name='No Artist')
         if self.is_logged_in and self.user.favorites:
             artist._isFavorite = self.user.favorites.isFavoriteArtist(artist.id)
         return artist
@@ -1095,8 +1101,8 @@ class Favorites(object):
             path = 'favorites/mixes'
             items = self._session._map_request_v2(path=path, url=URL_API_V2, params=params, ret='mix')
         else:
-            items = self._session._map_request(self._base_url + '/' + content_type, 
-                                               params={'offset': offset, 'limit': limit if content_type != 'videos' else min(limit, 100), 'order': 'NAME'}, 
+            items = self._session._map_request(self._base_url + '/' + content_type,
+                                               params={'offset': offset, 'limit': limit if content_type != 'videos' else min(limit, 100), 'order': 'NAME'},
                                                ret=content_type)
         self.add_buffered_ids(content_type, items)
         return items
@@ -1106,7 +1112,7 @@ class Favorites(object):
             ids = [item_ids]
         else:
             ids = item_ids
-        param = {'artists': 'artistId', 'albums': 'albumId', 'playlists': 'uuid', 
+        param = {'artists': 'artistId', 'albums': 'albumId', 'playlists': 'uuid',
                  'tracks': 'trackIds', 'videos': 'videoIds', 'mixes': 'mixIds'}.get(content_type)
         if content_type == 'mixes':
             ok = self._session.request('PUT', path='favorites/mixes/add', url=URL_API_V2, data={param: ','.join(ids), 'onArtifactNotFound': 'FAIL'}).ok
@@ -1290,7 +1296,8 @@ class User(object):
         ok = False
         if playlist and playlist._etag:
             headers = {'if-none-match': '%s' % playlist._etag}
-            ok = self._session.request('DELETE', path='playlists/%s/items/%s' % (playlist.id, entry_no), headers=headers).ok
+            params = {'order': 'INDEX', 'orderDirection': 'ASC'}
+            ok = self._session.request('DELETE', path='playlists/%s/items/%s' % (playlist.id, entry_no), params=params, headers=headers).ok
         return playlist if ok else None
 
     def remove_all_playlist_entries(self, playlist):
@@ -1385,7 +1392,7 @@ class User(object):
         return r.ok
 
     def add_prompt(self, prompt_id, item_trn):
-        r = self._session.request(method='PUT', url=URL_API_V2, path='prompts/%s/add-prompt' % prompt_id, 
+        r = self._session.request(method='PUT', url=URL_API_V2, path='prompts/%s/add-prompt' % prompt_id,
                                   params={'trn': item_trn, 'userId': self._session._config.user_id, 'deviceType': 'BROWSER'})
         return r.ok
 

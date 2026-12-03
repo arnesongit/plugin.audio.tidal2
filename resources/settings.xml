@@ -41,12 +41,13 @@
     <setting label="30525" id="sony_360ra_color"    type="select" visible="false" lvalues="30900|30901|30902|30903|30904|30905|30906|30907|30908|30909|30910|30911|30912|30913|30914|30915|30916|30917|30918|30919" default="15"/>
   </category>
   <category label="30002">
-    <setting label="30513" id="dash_aac_mode" type="select" lvalues="30516|30517|30518" default="0"/>
-    <setting label="30514" id="dash_flac_mode" type="select" lvalues="30516|30518" default="0"/>
+    <setting label="30513" id="dash_aac_mode" type="select" lvalues="30516|30517|30518|30530" default="0"/>
+    <setting label="30514" id="dash_flac_mode" type="select" lvalues="30516|30518|30530" default="0"/>
     <setting label="30515" id="ffmpegdirect_has_mpd" type="bool" default="true"/>
     <setting label="30505" id="ffmpegdirect_is_default" type="bool" default="false"/>
     <setting label="30503" id="set_playback_info" type="bool" default="false"/>
     <setting label="30512" id="fanart_server_port" type="number" default="5555"/>
+    <setting label="30529" id="http_server_logging" type="bool" default="false"/>
     <setting label="30527" id="mpd_cache_size" type="number" default="10"/>
   </category>
 </settings>

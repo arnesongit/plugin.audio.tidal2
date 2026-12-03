@@ -21,6 +21,7 @@ import requests
 import traceback
 import base64
 import time
+import re
 from threading import Thread
 from collections import OrderedDict
 
@@ -34,7 +35,7 @@ except:
 
 try:
     # for Python 3
-    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer as HTTPServer
 except:
     # Python 2.7
     from BaseHTTPServer import BaseHTTPRequestHandler, HTTPServer
@@ -47,6 +48,7 @@ from .debug import log
 from .config import TidalConfig
 from .tidalapi import Session, PKCE_Authenticator
 from .tidalapi.models import DashInfo
+from .mpdtools import SeekableTrack, ThreadSafeCache
 
 #------------------------------------------------------------------------------
 # HTTP Server for Images
@@ -89,6 +91,12 @@ class LocalHttpRequestHandler(BaseHTTPRequestHandler):
                 else:
                     self.send_error(501, 'Missing Parameter "track_id" or "quality"')
 
+            elif url.path == '/playdash':
+                if 'track_id' in params and 'quality' in params:
+                    self.send_mpd_as_stream(params['track_id'][0], params['quality'][0])
+                else:
+                    self.send_error(501, 'Missing Parameter "track_id" or "quality"')
+
             elif url.path == '/manifest.m3u8':
                 if 'track_id' in params and 'quality' in params:
                     self.send_m3u8_playlist(params['track_id'][0], params['quality'][0])
@@ -124,7 +132,7 @@ class LocalHttpRequestHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         try:
             if self.server.enable_messages:
-                log.info("HTTP %s" % format%args)
+                log.info("[HTTP] %s" % format%args)
         except:
             pass
 
@@ -225,20 +233,20 @@ class LocalHttpRequestHandler(BaseHTTPRequestHandler):
             mpd_data = xbmcgui.Window(10000).getProperty(prop)
             xbmcgui.Window(10000).clearProperty(prop)
             if mpd_data:
-                log.info("Got MPD-Data from window property %s" % prop)
+                self.log_message("Got MPD-Data from window property %s", prop)
                 mpd_data = unquote_plus(mpd_data)
                 self.server.add_cached_mpd(prop, mpd_data)
             else:
                 mpd_data = self.server.get_cached_mpd(prop)
                 if mpd_data:
-                    log.info("Got MPD-Data from cached entry %s" % prop)
+                    self.log_message("Got MPD-Data from cached entry %s", prop)
                 else:
                     session = Session(config=TidalConfig(tidal_addon=xbmcaddon.Addon(__addon_id__)))
                     track_url = session.get_track_url(track_id, quality)
                     if track_url:
                         mpd_data = track_url.manifest
                         if mpd_data:
-                            log.info("Got new MPD-Data for track %s" % track_id)
+                            self.log_message("Got new MPD-Data for track %s", track_id)
                             self.server.add_cached_mpd(prop, mpd_data)
                     session.cleanup()
                     del session
@@ -258,13 +266,62 @@ class LocalHttpRequestHandler(BaseHTTPRequestHandler):
             mpd_data = self.get_mpd_manifest(track_id, quality)
             if mpd_data:
                 mpd_xml = base64.b64decode(mpd_data)
-                if xbmcaddon.Addon(__addon_id__).getSetting('debug_json') == 'true':
-                    log.info("MPD-Data: %s" % mpd_xml)
+                if self.server.log_files:
+                    self.log_message("MPD-Data: %s", mpd_xml.decode('utf-8', 'replace'))
                 self.send_response(200)
                 self._send_headers(content_type='application/dash+xml', content_length=len(mpd_xml))
                 self.wfile.write(mpd_xml)
         except:
             self.send_error(501, 'MPD contains invalid data')
+
+    def send_mpd_as_stream(self, track_id, quality):
+        try:
+            key = 'T:%s,Q:%s' % (track_id, quality)
+            track = self.server.mpd2m4a_cache.get(key, lambda: SeekableTrack(base64.b64decode(self.get_mpd_manifest(track_id, quality)), self.server.enable_messages, self.server.log_files))
+        except Exception as e:
+            return self.send_error(502, 'MPD Manifest error: %s' % e)
+
+        start, end, partial = 0, track.size - 1, False
+        m = re.match(r'bytes=(\d*)-(\d*)$', self.headers.get('Range', '').strip())
+        if m and (m.group(1) or m.group(2)):
+            if m.group(1):
+                start = int(m.group(1))
+                end = min(int(m.group(2)), end) if m.group(2) else end
+            else: # bytes=-N (Suffix)
+                start = max(0, track.size - int(m.group(2)))
+            if start == track.size:
+                # This is a skip to the end
+                self.send_response(206)
+                self.send_header('Content-Type', 'audio/mp4')
+                self.send_header('Accept-Ranges', 'bytes')
+                self.send_header('Content-Range', 'bytes */%d' % track.size)
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+                return
+            if start > end:
+                self.send_response(416)
+                self.send_header('Content-Range', 'bytes */%d' % track.size)
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+                return
+            partial = True
+
+        self.send_response(206 if partial else 200)
+        self.send_header('Content-Type', 'audio/mp4')
+        self.send_header('Accept-Ranges', 'bytes')
+        self.send_header('Content-Length', str(end - start + 1))
+        if partial:
+            self.log_message('Sending partial bytes %d-%d/%d', (start, end, track.size))
+            self.send_header('Content-Range', 'bytes %d-%d/%d' % (start, end, track.size))
+        self.end_headers()
+        try:
+            for chunk in track.iter_range(start, end):
+                self.wfile.write(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass                      # Kodi bricht beim Seek/Stop die Verbindung ab
+        except Exception as e:
+            self.log_error('Stream Error: %s', e)
+            self.close_connection = True
 
     def send_m3u8_playlist(self, track_id, quality):
         # mpd_data is the base64 encoded MPD manifest
@@ -273,11 +330,11 @@ class LocalHttpRequestHandler(BaseHTTPRequestHandler):
             mpd_data = self.get_mpd_manifest(track_id, quality)
             if mpd_data:
                 hls = DashInfo.fromBase64(mpd_data)
-                if xbmcaddon.Addon(__addon_id__).getSetting('debug_json') == 'true':
-                    log.info("M3U8-Data: %s" % hls.m3u8())
-                else:
-                    log.info("Converting MPD manifest to HLS stream")
-                m3u8 = hls.m3u8().encode("utf-8")
+                self.log_message("Converting MPD manifest to HLS stream")
+                m3u8 = hls.m3u8()
+                if self.server.log_files:
+                    self.log_message("M3U8-Data: %s", m3u8)
+                m3u8 = m3u8.encode('utf-8')
                 self.send_response(200)
                 self._send_headers(content_type='application/vnd.apple.mpegurl', content_length=len(m3u8))
                 self.wfile.write(m3u8)
@@ -377,13 +434,15 @@ class LocalHTTPServer(HTTPServer):
         HTTPServer.__init__(self, server_address, RequestHandlerClass, bind_and_activate=bind_and_activate)
         self.socket.settimeout(float(2))
         self.timeout = 2
-        self.enable_messages = True
+        self.enable_messages = False
+        self.log_files = False
         self.pages = Pages()
         # Cache for the last Fanart (because Kodi calls the same URL multiple times)
         self.last_fanart_ids = ''
         self.last_fanart_data = b''
         self.mpd_cache_size = 10
         self.mpd_cache = OrderedDict()
+        self.mpd2m4a_cache = ThreadSafeCache(size=10)
 
     def get_cached_mpd(self, key):
         while len(self.mpd_cache) > self.mpd_cache_size:
@@ -429,8 +488,11 @@ class TidalMonitor(xbmc.Monitor):
         if self.http_server == None and self.http_thread == None:
             try:
                 self.http_server = LocalHTTPServer(('', self.settings.fanart_server_port), LocalHttpRequestHandler)
-                self.http_server.enable_messages = self.settings.debug_json
-                self.http_server.mpd_cache_size = self.settings.mpd_cache_size
+                self.http_server.enable_messages = self.settings.http_server_logging
+                self.http_server.log_files = self.settings.debug_json
+                if self.http_server.mpd_cache_size != self.settings.mpd_cache_size:
+                    self.http_server.mpd_cache_size = self.settings.mpd_cache_size
+                    self.http_server.mpd2m4a_cache = ThreadSafeCache(size=max(2, self.http_server.mpd_cache_size))
             except:
                 log.error('HTTP Server not startet on port %d' % self.settings.fanart_server_port)
                 self.http_server = LocalHTTPServer(('', 0), LocalHttpRequestHandler)
@@ -459,8 +521,15 @@ class TidalMonitor(xbmc.Monitor):
         xbmc.Monitor.onSettingsChanged(self)
         self.settings = TidalConfig(tidal_addon=xbmcaddon.Addon(__addon_id__))
         if self.http_server:
-            self.http_server.enable_messages = self.settings.debug_json
-            self.http_server.mpd_cache_size = self.settings.mpd_cache_size
+            old_logging_status = self.http_server.enable_messages
+            self.http_server.enable_messages = self.settings.http_server_logging
+            self.http_server.log_files = self.settings.debug_json
+            if old_logging_status != self.http_server.enable_messages:
+                log.info('HTTP server logging %s' % ('enabled' if self.http_server.enable_messages else 'disabled'))
+            if self.http_server.mpd_cache_size != self.settings.mpd_cache_size:
+                self.http_server.mpd_cache_size = self.settings.mpd_cache_size
+                self.http_server.mpd2m4a_cache = ThreadSafeCache(size=max(2, self.http_server.mpd_cache_size))
+                log.info('New MPD queue size is %d' % self.http_server.mpd_cache_size)
 
     def run(self):
         log.info('TidalMonitor: Service Started')

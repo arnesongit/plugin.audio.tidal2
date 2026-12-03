@@ -228,6 +228,8 @@
     <string id="30526">Profile obserwujących</string>
     <string id="30527">Rozmiar pamięci podręcznej MPD</string>
     <string id="30528">HiRes</string>
+    <string id="30529">Włącz dziennik serwera HTTP</string>
+    <string id="30530">Wewnętrzny pośrednik MPD</string>
 
 	<!-- Color values -->
     <string id="30900">bezbarwny</string>

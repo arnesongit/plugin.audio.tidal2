@@ -228,6 +228,8 @@
     <string id="30526">Follower-Profile</string>
     <string id="30527">MPD-Cache Größe</string>
     <string id="30528">HiRes</string>
+    <string id="30529">HTTP-Server-Log aktivieren</string>
+    <string id="30530">Benutze internen MPD-Proxy</string>
 
 	<!-- Color values -->
     <string id="30900">Ohne Farbe</string>
